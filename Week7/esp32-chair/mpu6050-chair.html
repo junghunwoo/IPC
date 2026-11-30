@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MPU6050 · 의자 디지털 트윈</title>
+  <style>
+    :root{font-family:system-ui,"Malgun Gothic",sans-serif;color:#e9effa;background:#111923;font-size:16px;color-scheme:dark}
+    *{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-columns:330px minmax(0,1fr);overflow:hidden}
+    aside{padding:25px 22px;overflow-y:auto;border-right:1px solid #293746;background:#111923}
+    .eyebrow{font-size:.8rem;color:#91a4b9;letter-spacing:.06em;margin:0 0 8px}h1{font-size:1.55rem;line-height:1.3;margin:0 0 8px}h2{font-size:1rem;margin:24px 0 13px}
+    .intro,.hint{font-size:.875rem;line-height:1.65;color:#a9bbcd}.intro{margin:0 0 20px}.hint{margin:10px 0 0}
+    label{display:block;font-size:.875rem;color:#c5d3e2;margin:12px 0 6px}input{width:100%;background:#192534;color:#f2f7ff;border:1px solid #3c4c60;border-radius:8px;padding:10px;font:inherit;font-size:.875rem}
+    input:focus{outline:2px solid #6aa8ff;outline-offset:2px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    button{font:inherit;font-size:.9rem;font-weight:650;border:0;border-radius:8px;padding:11px 14px;cursor:pointer;background:#2867d7;color:white}button:disabled{opacity:.5;cursor:wait}
+    .wide{width:100%;margin-top:14px}.secondary{background:#26374b;color:#e0eafa}.status{padding:12px 0;font-size:.9rem;color:#a9bed9;min-height:43px;line-height:1.5}.status[data-state="error"]{color:#ffaaa5}.status[data-state="connected"]{color:#80e0b2}
+    .rule{border-top:1px solid #2a394b;margin-top:16px}.legend{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.axis{border:1px solid #3a4c62;border-radius:8px;padding:10px 6px;text-align:center;font-size:.875rem}.r{color:#ff9691}.g{color:#8ee7b0}.b{color:#8dbbff}
+    .levels{display:flex;justify-content:space-between;font-size:.875rem;margin-top:12px;color:#cad9e8}.levels b{color:white}.steps{font-size:.875rem;color:#bacbdc;line-height:1.8;padding-left:20px}
+    .file{font-size:.875rem}.file input{margin-top:6px;padding:7px}code{font-size:.8rem;word-break:break-all;color:#a8cfff}
+    main{position:relative;min-width:0;overflow:hidden;background:#e5efef;color:#203340}#viewport{position:absolute;inset:60px 0 190px}#viewport canvas{display:block;width:100%;height:100%}
+    .topbar{position:absolute;left:26px;right:26px;top:24px;display:flex;justify-content:space-between;align-items:flex-start;gap:15px;pointer-events:none}.topbar h2{font-size:1.2rem;margin:0 0 5px}.topbar p{margin:0;color:#536c77;font-size:.875rem}.topbar button{pointer-events:auto;background:#fff;color:#26404c;box-shadow:0 2px 10px #17333d12}
+    .bottom{position:absolute;bottom:22px;left:24px;right:24px;background:#ffffffed;box-shadow:0 8px 24px #153d4312;border:1px solid #fff;border-radius:14px;padding:16px 20px;pointer-events:none}
+    .summary{display:flex;justify-content:space-between;gap:14px;align-items:center}.pose-values{font-size:.9rem;line-height:1.8;font-variant-numeric:tabular-nums}.pose-values strong{font-size:1.15rem;font-weight:650}.muted{color:#617783;font-size:.8rem}
+    .led-group{display:flex;gap:12px;align-items:center}.led-lamp{width:32px;height:32px;border-radius:50%;background:#263440;border:4px solid #fff;box-shadow:0 0 0 1px #afc2cb;flex-shrink:0}.led-label{font-size:.9rem;font-weight:650}.led-detail{font-size:.8rem;color:#617783;margin-top:4px}
+    .sensors{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;border-top:1px solid #d9e3e8;margin-top:13px;padding-top:12px}.sensor-name{font-size:.8rem;color:#5f7784}.sensor-value{font-size:1rem;font-weight:650;margin-top:3px;font-variant-numeric:tabular-nums}
+    .connection-line{margin-top:12px;display:flex;justify-content:space-between;gap:10px;font-size:.8rem;color:#617783}.warning{color:#b05923!important}
+    @media(max-width:850px){body{grid-template-columns:290px minmax(0,1fr)}aside{padding:20px 17px}.bottom{padding:12px;left:12px;right:12px;bottom:12px}.sensors{grid-template-columns:repeat(3,1fr)}.summary{align-items:flex-start}.pose-values strong{font-size:1rem}.topbar{left:15px;right:15px}.led-detail{max-width:130px}}
+    @media(max-width:600px){body{height:auto;min-height:100dvh;display:flex;flex-direction:column;overflow:auto}aside{overflow:visible;border-right:0;padding:20px}main{height:75dvh;min-height:510px;order:-1}#viewport{inset:65px 0 270px}.topbar{top:15px}h1{font-size:1.35rem}.bottom{bottom:10px}.topbar h2{font-size:1rem}}
+  </style>
+  <script type="importmap">{"imports":{"three":"./three.module.js","three/addons/":"./"}}</script>
+  <script src="./mqtt.min.js"></script>
+</head>
+<body>
+  <aside>
+    <p class="eyebrow">ESP32 · MPU6050 · EMQX</p>
+    <h1>의자 디지털 트윈</h1>
+    <p class="intro">센서의 기울기와 회전을 의자에 반영하고, 우세한 움직임을 보드의 RGB LED로 표시합니다.</p>
+    <h2>브로커 연결</h2>
+    <label for="brokerUrl">WebSocket TLS 주소</label>
+    <input id="brokerUrl" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false">
+    <div class="pair">
+      <div><label for="username">사용자 이름</label><input id="username" value="4285-page" autocomplete="off"></div>
+      <div><label for="identity">실습 ID</label><input id="identity" value="4285" maxlength="12"></div>
+    </div>
+    <label for="password">MQTT 비밀번호</label><input id="password" type="password" autocomplete="off" placeholder="비밀번호 입력">
+    <button class="wide" id="connect">연결하고 구독</button>
+    <button class="wide secondary" id="disconnect" hidden>연결 끊기</button>
+    <div id="status" class="status" role="status" aria-live="polite">브로커 연결 대기</div>
+    <div class="muted" id="topic">khu/pcomp/4285/pose</div>
+    <div class="rule"></div>
+    <h2>의자 수동 회전 · LED 반환</h2>
+    <button id="manualToggle" class="wide secondary" aria-pressed="false">GUI 수동 제어 켜기</button>
+    <label for="guiRX">X 회전 · 빨강 <output id="guiRXValue">0°</output></label>
+    <input id="guiRX" type="range" min="-90" max="90" step="1" value="0" disabled>
+    <label for="guiRY">Y 회전 · 초록 <output id="guiRYValue">0°</output></label>
+    <input id="guiRY" type="range" min="-90" max="90" step="1" value="0" disabled>
+    <label for="guiRZ">Z 회전 · 파랑 <output id="guiRZValue">0°</output></label>
+    <input id="guiRZ" type="range" min="-90" max="90" step="1" value="0" disabled>
+    <button id="manualReset" class="wide secondary" disabled>수동 회전 초기화</button>
+    <p id="guiLedStatus" class="hint">PC의 자세 모드 또는 --gui-led 모드를 실행하면 보드에 전달됩니다.</p>
+    <p class="muted">ESP32 확인 <span id="guiAckCount">0</span>회 · GUI → EMQX → PC → BLE → LED</p>
+    <div class="rule"></div>
+    <h2>보드 LED 읽기</h2>
+    <div class="legend"><div class="axis r">X · R</div><div class="axis g">Y · G</div><div class="axis b">Z · B</div></div>
+    <div class="levels"><span>기울기 <b>20%</b></span><span>빠른 회전 <b>100%</b></span></div>
+    <p class="hint">중립 자세와 비교한 가속도 변화가 큰 축을 표시합니다. 빠른 자이로 회전이 감지되면 해당 축이 우선합니다.</p>
+    <div class="rule"></div>
+    <h2>실습 순서</h2>
+    <ol class="steps"><li>브로커에 연결합니다.</li><li>PC에서 자세 실습을 실행합니다.<br><code>python pc/mqtt_lab.py --pose</code></li><li>처음 2초는 센서를 가만히 둡니다.</li><li>천천히 기울이거나 빠르게 회전합니다.</li></ol>
+    <p class="hint">기준 보정 후 30초 · 300개를 측정합니다. 수평 회전은 상대 각도이며 시간이 지나면 드리프트가 생길 수 있습니다.</p>
+    <button id="demo" class="wide secondary">센서 없이 화면 확인</button>
+    <label class="file" for="capture">저장 기록 재생<input id="capture" type="file" accept=".json,application/json"></label>
+    <p class="hint" id="playbackInfo">비밀번호는 페이지나 브라우저 저장소에 저장하지 않습니다.</p>
+  </aside>
+  <main>
+    <div id="viewport" aria-label="MQTT 자세로 회전하는 3D 의자"></div>
+    <div class="topbar"><div><h2>MPU6050 자세</h2><p id="modelStatus">기존 의자 모델 불러오는 중…</p></div><button id="cameraReset">시점 초기화</button></div>
+    <div class="bottom">
+      <div class="summary">
+        <div class="pose-values"><span class="muted">의자 회전 · °</span><br>X <strong id="rx">0.0</strong>　Y <strong id="ry">0.0</strong>　Z <strong id="rz">0.0</strong></div>
+        <div class="led-group"><div id="ledLamp" class="led-lamp"></div><div><div class="led-label" id="ledLabel">LED 꺼짐</div><div id="ledDetail" class="led-detail">마지막 수신 상태</div></div></div>
+      </div>
+      <div class="sensors">
+        <div><div class="sensor-name">ax · g</div><div id="ax" class="sensor-value">—</div></div>
+        <div><div class="sensor-name">ay · g</div><div id="ay" class="sensor-value">—</div></div>
+        <div><div class="sensor-name">az · g</div><div id="az" class="sensor-value">—</div></div>
+        <div><div class="sensor-name">gyrox · °/s</div><div id="gyrox" class="sensor-value">—</div></div>
+        <div><div class="sensor-name">gyroy · °/s</div><div id="gyroy" class="sensor-value">—</div></div>
+        <div><div class="sensor-name">gyroz · °/s</div><div id="gyroz" class="sensor-value">—</div></div>
+      </div>
+      <div class="connection-line"><span id="streamState">센서 수신 대기</span><span id="count">수신 0개</span></div>
+    </div>
+  </main>
+  <script type="module" src="./chair-twin.mjs"></script>
+</body>
+</html>
